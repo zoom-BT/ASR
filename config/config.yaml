@@ -1,0 +1,176 @@
+# Configuration for Adapter-Based Fine-Tuning ASR Challenge
+# Author: ASR Fellowship Candidate
+# Date: 2025-11-26
+
+# ============================================================================
+# Model Configuration
+# ============================================================================
+model:
+  # Base pre-trained model
+  # Options: "facebook/wav2vec2-xls-r-300m", "openai/whisper-small", etc.
+  name: "facebook/wav2vec2-xls-r-300m"
+  pretrained: true
+  freeze_base: true  # CRITICAL: Must be true per challenge rules
+
+  # Feature extractor settings
+  feature_extractor:
+    sampling_rate: 16000
+    return_attention_mask: true
+
+# ============================================================================
+# Adapter Configuration
+# ============================================================================
+adapter:
+  # Adapter type: "bottleneck", "lora", "ia3"
+  type: "bottleneck"
+
+  # Bottleneck adapter parameters
+  bottleneck:
+    reduction_factor: 16  # Bottleneck dimension = hidden_size / reduction_factor
+    non_linearity: "gelu"
+    adapter_dropout: 0.1
+
+  # Layer insertion strategy
+  insertion:
+    # Where to insert adapters: "all", "encoder_only", "decoder_only"
+    location: "encoder_only"
+    # Insert in which layers: "all" or list of layer indices
+    layers: "all"
+    # Insert after: "attention", "feedforward", "both"
+    position: "feedforward"
+
+# ============================================================================
+# Data Configuration
+# ============================================================================
+data:
+  # Dataset
+  repo_id: "DigitalUmuganda/ASR_Fellowship_Challenge_Dataset"
+  repo_type: "dataset"
+  local_dir: "./data/ASR_Fellowship_Challenge_Dataset"
+
+  # Data splits
+  train_split: "train"
+  validation_split: "validation"  # Will be created if not exists
+  test_split: "test"
+
+  # Validation split ratio (if validation doesn't exist)
+  validation_ratio: 0.1
+
+  # Audio preprocessing
+  audio:
+    sampling_rate: 16000
+    max_duration_seconds: 20.0  # Truncate longer audios
+    min_duration_seconds: 0.5   # Filter out very short audios
+
+  # Text preprocessing
+  text:
+    lowercase: true
+    remove_punctuation: false  # Keep for now, can be configured
+    normalize_unicode: true
+
+# ============================================================================
+# Training Configuration
+# ============================================================================
+training:
+  # Output directories
+  output_dir: "./outputs"
+  logging_dir: "./logs"
+  checkpoint_dir: "./checkpoints"
+
+  # Training hyperparameters
+  num_train_epochs: 10
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 8
+  gradient_accumulation_steps: 4  # Effective batch size = 16
+
+  # Optimization
+  learning_rate: 3e-4
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  max_grad_norm: 1.0
+
+  # Learning rate scheduler
+  lr_scheduler_type: "cosine"  # "linear", "cosine", "polynomial"
+
+  # Optimizer
+  optimizer: "adamw_torch"  # "adamw_torch", "adamw_hf", "sgd"
+
+  # Mixed precision training
+  fp16: true  # Set to false if GPU doesn't support fp16
+
+  # Evaluation strategy
+  evaluation_strategy: "steps"  # "steps" or "epoch"
+  eval_steps: 500
+  save_steps: 500
+  save_total_limit: 3
+
+  # Logging
+  logging_steps: 50
+  report_to: ["tensorboard"]  # ["tensorboard", "wandb"]
+
+  # Early stopping
+  early_stopping:
+    enabled: true
+    patience: 3
+    metric: "wer"
+    mode: "min"
+
+  # Data loading
+  dataloader_num_workers: 4
+  dataloader_pin_memory: true
+
+  # Seed for reproducibility
+  seed: 42
+
+# ============================================================================
+# Evaluation Configuration
+# ============================================================================
+evaluation:
+  # Metrics to compute
+  metrics: ["wer", "cer"]
+
+  # Decoding strategy
+  decoding:
+    # For CTC models
+    ctc:
+      blank_id: 0
+      use_lm: false  # Language model integration (advanced)
+
+    # For encoder-decoder models
+    generation:
+      max_length: 225
+      num_beams: 5
+      early_stopping: true
+
+# ============================================================================
+# Paths Configuration
+# ============================================================================
+paths:
+  # Model save paths
+  base_model_dir: "./models/base"
+  adapter_model_dir: "./models/adapters"
+
+  # Output files
+  base_transcriptions: "./outputs/base_transcriptions.txt"
+  finetuned_transcriptions: "./outputs/finetuned_transcriptions.txt"
+
+  # Report
+  report_output: "./rapport.pdf"
+
+# ============================================================================
+# Weights & Biases Configuration (Optional)
+# ============================================================================
+wandb:
+  enabled: false
+  project: "asr-adapter-finetuning"
+  entity: null  # Your wandb username
+  name: null    # Run name (auto-generated if null)
+  tags: ["adapter-finetuning", "kinyarwanda", "low-resource"]
+
+# ============================================================================
+# Hardware Configuration
+# ============================================================================
+hardware:
+  device: "cuda"  # "cuda", "cpu", "mps"
+  num_gpus: 1
+  distributed: false
